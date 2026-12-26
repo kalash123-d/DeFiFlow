@@ -29,7 +29,7 @@ function LoginForm() {
     try {
       await loginUser(form);
 
-      router.replace("/");
+      router.replace("/dashboard");
       router.refresh();
 
     } catch (err) {

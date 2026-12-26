@@ -1,6 +1,6 @@
-
 import { Suspense } from "react";
 import { cookies } from "next/headers";
+import { connection } from "next/server";
 import { redirect } from "next/navigation";
 
 async function DashboardAuthGuard({
@@ -8,6 +8,9 @@ async function DashboardAuthGuard({
 }: {
   children: React.ReactNode;
 }) {
+  // Wait for an incoming request before authentication
+  await connection();
+
   const cookieStore = await cookies();
   const token = cookieStore.get("access_token")?.value;
 
@@ -52,7 +55,9 @@ export default function DashboardLayout({
         </div>
       }
     >
-      <DashboardAuthGuard>{children}</DashboardAuthGuard>
+      <DashboardAuthGuard>
+        {children}
+      </DashboardAuthGuard>
     </Suspense>
   );
 }

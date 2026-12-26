@@ -119,7 +119,8 @@ function normalizeTransaction(
   tx: EtherscanTransaction,
   walletAddress: string,
   chainId: number,
-  isTokenTransfer: boolean
+  isTokenTransfer: boolean,
+  id = tx.hash
 ): WalletTransaction {
   const isIncoming =
     tx.to?.toLowerCase() === walletAddress.toLowerCase();
@@ -161,9 +162,7 @@ function normalizeTransaction(
       : "https://etherscan.io/tx/";
 
   return {
-    id: isTokenTransfer
-      ? `${tx.hash}-${tx.logIndex ?? "token"}`
-      : tx.hash,
+    id,
 
     hash: tx.hash,
     type,
@@ -230,9 +229,21 @@ export async function getWalletTransactions(
     normalizeTransaction(tx, walletAddress, chainId, false)
   );
 
-  const tokenTransfers = data.token_transfers.map((tx) =>
-    normalizeTransaction(tx, walletAddress, chainId, true)
-  );
+  // Etherscan can omit logIndex. Count identical events before filtering
+  // so changing the UI filter or inserting unrelated rows keeps IDs stable.
+  const occurrences = new Map<string, number>();
+  const tokenTransfers = data.token_transfers.map((tx) => {
+    const event = tx.logIndex == null || tx.logIndex === ""
+      ? [tx.contractAddress, tx.from, tx.to, tx.value].join(":")
+      : tx.logIndex;
+    const base = `${chainId}:${tx.hash}:token:${event}`;
+    const occurrence = occurrences.get(base) ?? 0;
+    occurrences.set(base, occurrence + 1);
+
+    return normalizeTransaction(
+      tx, walletAddress, chainId, true, `${base}:${occurrence}`
+    );
+  });
 
   return [...normalTransactions, ...tokenTransfers].sort(
     (a, b) => b.timestamp - a.timestamp
